@@ -34,6 +34,9 @@ WAKING_MARKERS = (
     "please wait",
     "this may take a few moments",
 )
+MISSING_APP_MARKERS = (
+    "you do not have access to this app or it does not exist",
+)
 APP_SELECTORS = (
     "[data-testid='stApp']",
     "[data-testid='stAppViewContainer']",
@@ -99,10 +102,17 @@ def http_precheck(url: str) -> tuple[CheckState, str]:
     body = response.text.lower()
     if any(marker in body for marker in SLEEP_MARKERS):
         return "asleep", f"sleep marker found in HTTP response ({response.status_code})"
+    if response.status_code == 404:
+        return "errors", "app not found (404): it was deleted, renamed or made private"
     if response.ok:
         return "awake", f"HTTP response looked awake ({response.status_code})"
 
     return "inconclusive", f"HTTP response was {response.status_code}"
+
+
+def text_rules_out_app(body_text: str) -> bool:
+    text = body_text.lower()
+    return any(marker in text for marker in SLEEP_MARKERS + WAKING_MARKERS + MISSING_APP_MARKERS)
 
 
 async def app_content_loaded(page) -> bool:
@@ -113,7 +123,7 @@ async def app_content_loaded(page) -> bool:
     except PlaywrightError:
         body_text = ""
 
-    if any(marker in body_text for marker in SLEEP_MARKERS + WAKING_MARKERS):
+    if text_rules_out_app(body_text):
         return False
 
     for selector in APP_SELECTORS:
@@ -164,7 +174,7 @@ async def check_app(url: str) -> tuple[CheckState, str]:
     precheck_state, precheck_detail = http_precheck(url)
     log(f"HTTP precheck for {url}: {precheck_state} ({precheck_detail})")
 
-    if precheck_state == "awake":
+    if precheck_state in ("awake", "errors"):
         return precheck_state, precheck_detail
 
     return await wake_with_browser(url)
