@@ -1,0 +1,31 @@
+# Secrets must never reach the image
+.env
+.env.*
+*.pem
+.streamlit/secrets.toml
+
+# Git and tooling
+.git
+.github
+.gitignore
+.claude
+
+# Python leftovers
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+
+# Not needed to run the dashboard
+tests
+scripts
+docs
+logs
+.wake
+wakeup_log.txt
+last_updated.txt
+st-awake-template-main
+*.md
+Dockerfile
+.dockerignore

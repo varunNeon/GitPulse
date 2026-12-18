@@ -19,7 +19,7 @@
 
 <div align="center">
 
-[Overview](#what-you-can-explore) · [How it works](#how-it-works) · [Scoring](#impact-score) · [Setup](#run-locally) · [Project layout](#project-structure)
+[Overview](#what-you-can-explore) · [How it works](#how-it-works) · [Scoring](#impact-score) · [Setup](#run-locally) · [Docker](#run-with-docker) · [Project layout](#project-structure)
 
 </div>
 
@@ -103,6 +103,7 @@ Daily fact tables use a repository and snapshot date pair to keep snapshots uniq
 | Analysis | Pandas, NumPy |
 | Dashboard | Streamlit, Plotly |
 | Automation | GitHub Actions |
+| Containerization | Docker |
 
 **Topics tracked:** `machine-learning` · `deep-learning` · `llm` · `computer-vision` · `data-engineering` · `mlops` · `pytorch` · `transformers`
 
@@ -154,6 +155,32 @@ pytest
 
 </details>
 
+## Run with Docker
+
+Runs the dashboard in a container, with no local Python setup. It needs Docker and a populated database.
+
+Create a `.env.docker` file in the project root. It is ignored by both Git and Docker, so credentials stay out of the repository and the image. Do not put quotes around the values.
+
+```dotenv
+DB_HOST=your_db_host
+DB_PORT=5432
+DB_NAME=gitpulse
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_SSLMODE=require
+```
+
+Build the image and start the container:
+
+```bash
+docker build -t gitpulse-dashboard .
+docker run -d --name gitpulse -p 8501:8501 --env-file .env.docker --restart unless-stopped gitpulse-dashboard
+```
+
+Open [localhost:8501](http://localhost:8501). Use `docker logs gitpulse` to read the logs and `docker rm -f gitpulse` to stop and remove the container.
+
+`DB_SSLMODE=require` suits hosted databases such as Supabase. Remove it if your PostgreSQL server does not use SSL. Inside a container, `localhost` means the container itself, so use `host.docker.internal` to reach a database running on your own machine with Docker Desktop.
+
 ## Project structure
 
 ```text
@@ -177,6 +204,8 @@ GitPulse/
 │   └── schema.py            # PostgreSQL table definitions
 ├── scripts/
 │   └── keep_streamlit_alive.py
+├── Dockerfile               # Dashboard container image
+├── .dockerignore            # Files kept out of the image
 └── .github/workflows/
     ├── pipeline.yml         # Daily ingestion + scoring
     └── keep_alive.yml       # Streamlit keep-alive check

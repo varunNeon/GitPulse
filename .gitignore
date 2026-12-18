@@ -8,3 +8,6 @@ last_updated.txt
 .wake/
 wakeup_log.txt
 st-awake-template-main/
+.env.docker
+*.pem
+INTERVIEW_NOTES.md
