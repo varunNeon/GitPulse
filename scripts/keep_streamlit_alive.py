@@ -8,7 +8,7 @@ from typing import Literal
 import requests
 
 
-DEFAULT_APP_URL = "https://gitpulse-64rqmapppv4wwlu8qpghuam.streamlit.app/"
+DEFAULT_APP_URL = "https://gitpulse-varun.streamlit.app/"
 LOG_FILE = Path(os.getenv("WAKE_LOG_FILE", "wakeup_log.txt"))
 STATE_FILE = Path(os.getenv("WAKE_STATE_FILE", ".wake/wakeup_state.json"))
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "20"))

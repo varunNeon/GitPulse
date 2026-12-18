@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/gitpulse-architecture.svg" alt="GitPulse maps the path from GitHub signals to an interactive repository intelligence dashboard" width="100%" />
   <br />
-  <a href="https://gitpulse-64rqmapppv4wwlu8qpghuam.streamlit.app/"><strong>↗ Open the live dashboard</strong></a>
+  <a href="https://gitpulse-varun.streamlit.app/"><strong>↗ Open the live dashboard</strong></a>
   &nbsp;·&nbsp;
   <a href="#run-locally"><strong>Run it locally</strong></a>
 </div>
@@ -220,7 +220,7 @@ GitPulse/
 ---
 
 <div align="center">
-  <a href="https://gitpulse-64rqmapppv4wwlu8qpghuam.streamlit.app/"><strong>Explore GitPulse ↗</strong></a>
+  <a href="https://gitpulse-varun.streamlit.app/"><strong>Explore GitPulse ↗</strong></a>
   <br /><br />
   <sub>Built to make the fast-moving AI ecosystem a little easier to follow.</sub>
 </div>

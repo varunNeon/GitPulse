@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      STREAMLIT_APP_URL: https://gitpulse-64rqmapppv4wwlu8qpghuam.streamlit.app/
+      STREAMLIT_APP_URL: https://gitpulse-varun.streamlit.app/
       ENFORCE_WAKE_INTERVAL: "1"
       WAKE_INTERVAL_HOURS: "10"
       WAKE_LOG_FILE: wakeup_log.txt
