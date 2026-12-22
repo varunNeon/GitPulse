@@ -21,6 +21,7 @@ jobs:
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_SSLMODE: require
+      DB_CONNECT_ATTEMPTS: "5"
 
     steps:
       - name: Checkout code

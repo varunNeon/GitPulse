@@ -153,6 +153,8 @@ python -m compileall .
 pytest
 ```
 
+For intermittent Supavisor authentication timeouts, the scheduled workflow retries new database connections up to five total attempts, waiting 15, 30, 60 and 120 seconds. Other connection errors fail immediately; SQL statements and transactions are not retried. Set `DB_CONNECT_ATTEMPTS` (1–5, default 1) to opt into these retries outside the daily workflow.
+
 </details>
 
 ## Run with Docker
