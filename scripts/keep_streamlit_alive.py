@@ -2,6 +2,7 @@ import asyncio
 import datetime as dt
 import json
 import os
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -12,8 +13,8 @@ DEFAULT_APP_URL = "https://gitpulse-varun.streamlit.app/"
 LOG_FILE = Path(os.getenv("WAKE_LOG_FILE", "wakeup_log.txt"))
 STATE_FILE = Path(os.getenv("WAKE_STATE_FILE", ".wake/wakeup_state.json"))
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "20"))
-WAKE_INTERVAL_HOURS = float(os.getenv("WAKE_INTERVAL_HOURS", "10"))
-WAKE_CONFIRM_TIMEOUT_SECONDS = float(os.getenv("WAKE_CONFIRM_TIMEOUT_SECONDS", "120"))
+WAKE_INTERVAL_HOURS = float(os.getenv("WAKE_INTERVAL_HOURS", "6"))
+WAKE_CONFIRM_TIMEOUT_SECONDS = float(os.getenv("WAKE_CONFIRM_TIMEOUT_SECONDS", "180"))
 ENFORCE_WAKE_INTERVAL = os.getenv("ENFORCE_WAKE_INTERVAL", "0").lower() in {
     "1",
     "true",
@@ -37,13 +38,15 @@ WAKING_MARKERS = (
 MISSING_APP_MARKERS = (
     "you do not have access to this app or it does not exist",
 )
+# Streamlit Community Cloud renders the app in an iframe. Shell elements
+# alone do not prove the Python app has finished loading.
 APP_SELECTORS = (
-    "[data-testid='stApp']",
+    "[data-testid='stMain']",
     "[data-testid='stAppViewContainer']",
-    "[data-testid='stSidebar']",
     "section.main",
-    "main",
 )
+READY_MARKERS = ("gitpulse · ai repository telemetry", "tracked repositories")
+ERROR_MARKERS = ("error loading data:", "no leaderboard data found.", "oh no. error running your app")
 
 
 def app_urls() -> list[str]:
@@ -61,6 +64,8 @@ def log(message: str) -> None:
 
 
 def should_skip_for_interval() -> bool:
+    if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        return False
     if not ENFORCE_WAKE_INTERVAL or WAKE_INTERVAL_HOURS <= 0:
         return False
     if not STATE_FILE.exists():
@@ -102,39 +107,53 @@ def http_precheck(url: str) -> tuple[CheckState, str]:
     body = response.text.lower()
     if any(marker in body for marker in SLEEP_MARKERS):
         return "asleep", f"sleep marker found in HTTP response ({response.status_code})"
-    if response.status_code == 404:
+    if response.status_code == 404 or any(marker in body for marker in MISSING_APP_MARKERS):
         return "errors", "app not found (404): it was deleted, renamed or made private"
     if response.ok:
-        return "awake", f"HTTP response looked awake ({response.status_code})"
+        return "inconclusive", f"HTTP response only confirmed reachability ({response.status_code})"
 
     return "inconclusive", f"HTTP response was {response.status_code}"
 
 
 def text_rules_out_app(body_text: str) -> bool:
     text = body_text.lower()
-    return any(marker in text for marker in SLEEP_MARKERS + WAKING_MARKERS + MISSING_APP_MARKERS)
+    return any(marker in text for marker in SLEEP_MARKERS + WAKING_MARKERS + MISSING_APP_MARKERS + ERROR_MARKERS)
 
 
 async def app_content_loaded(page) -> bool:
     from playwright.async_api import Error as PlaywrightError
 
-    try:
-        body_text = (await page.locator("body").inner_text(timeout=2_000)).strip().lower()
-    except PlaywrightError:
-        body_text = ""
+    # A root page can be only the Community Cloud wrapper. Inspect every frame.
+    for frame in page.frames:
+        try:
+            body_text = (await frame.locator("body").inner_text(timeout=2_000)).lower()
+            if text_rules_out_app(body_text):
+                continue
+            if not all(marker in body_text for marker in READY_MARKERS):
+                continue
+            for selector in APP_SELECTORS:
+                if await frame.locator(selector).first.is_visible():
+                    return True
+        except PlaywrightError:
+            # Frames can be replaced when a sleeping app starts.
+            continue
+    return False
 
-    if text_rules_out_app(body_text):
-        return False
 
-    for selector in APP_SELECTORS:
-        if await page.locator(selector).count() > 0:
-            return True
+async def find_wake_button(page):
+    from playwright.async_api import Error as PlaywrightError
 
-    return len(body_text) >= 40
+    for frame in page.frames:
+        try:
+            button = frame.get_by_role("button", name="Yes, get this app back up!")
+            if await button.first.is_visible():
+                return button.first
+        except PlaywrightError:
+            continue
+    return None
 
 
 async def wake_with_browser(url: str) -> tuple[CheckState, str]:
-    from playwright.async_api import TimeoutError as PlaywrightTimeoutError
     from playwright.async_api import async_playwright
 
     async with async_playwright() as playwright:
@@ -143,29 +162,25 @@ async def wake_with_browser(url: str) -> tuple[CheckState, str]:
 
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=120_000)
-            await page.wait_for_timeout(5_000)
+            deadline = time.monotonic() + WAKE_CONFIRM_TIMEOUT_SECONDS
+            clicked = False
 
-            wake_button = page.get_by_role("button", name="Yes, get this app back up!")
-            if await wake_button.count() > 0:
-                await wake_button.first.click()
-                try:
-                    await page.wait_for_function(
-                        "() => !document.body.innerText.toLowerCase().includes('yes, get this app back up!')",
-                        timeout=WAKE_CONFIRM_TIMEOUT_SECONDS * 1000,
-                    )
-                except PlaywrightTimeoutError:
-                    pass
-
+            while time.monotonic() < deadline:
                 if await app_content_loaded(page):
-                    return "woken", "wake button clicked and app content loaded"
+                    state = "woken" if clicked else "awake"
+                    return state, "verified GitPulse content rendered in browser"
 
-                return "errors", "wake button clicked but app content did not load"
+                if not clicked:
+                    button = await find_wake_button(page)
+                    if button:
+                        await button.click(timeout=10_000)
+                        clicked = True
+                        log("Clicked Streamlit wake button; waiting for app content.")
 
-            if await app_content_loaded(page):
-                return "awake", "app content loaded in browser"
+                await page.wait_for_timeout(2_000)
 
             title = await page.title()
-            return "errors", f"wake button not found and app content not detected; title={title!r}"
+            return "errors", f"GitPulse content did not render before timeout; wake_clicked={clicked}, title={title!r}"
         finally:
             await browser.close()
 
@@ -174,7 +189,7 @@ async def check_app(url: str) -> tuple[CheckState, str]:
     precheck_state, precheck_detail = http_precheck(url)
     log(f"HTTP precheck for {url}: {precheck_state} ({precheck_detail})")
 
-    if precheck_state in ("awake", "errors"):
+    if precheck_state == "errors":
         return precheck_state, precheck_detail
 
     return await wake_with_browser(url)
@@ -213,11 +228,14 @@ async def main() -> None:
         summary[state] += 1
         log(f"Result for {url}: {state} ({detail})")
 
-    write_state()
+    # Only a rendered dashboard should suppress a later scheduled attempt.
+    succeeded = summary["awake"] + summary["woken"] == len(urls) and bool(urls)
+    if succeeded:
+        write_state()
     log(f"Summary: {summary}")
     log("Execution finished.")
 
-    if summary["errors"] > 0:
+    if not succeeded:
         raise SystemExit(1)
 
 

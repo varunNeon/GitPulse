@@ -16,7 +16,7 @@ jobs:
     env:
       STREAMLIT_APP_URL: https://gitpulse-varun.streamlit.app/
       ENFORCE_WAKE_INTERVAL: "1"
-      WAKE_INTERVAL_HOURS: "10"
+      WAKE_INTERVAL_HOURS: "6"
       WAKE_LOG_FILE: wakeup_log.txt
       WAKE_STATE_FILE: .wake/wakeup_state.json
     steps:
@@ -27,9 +27,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .wake
-          key: streamlit-wake-state-${{ github.run_id }}
+          key: streamlit-wake-v2-state-${{ github.run_id }}
           restore-keys: |
-            streamlit-wake-state-
+            streamlit-wake-v2-state-
 
       - name: Set up Python
         uses: actions/setup-python@v5

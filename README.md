@@ -37,7 +37,7 @@ GitPulse collects repositories across eight AI and ML topics, stores daily snaps
 <details>
 <summary><strong>How the live dashboard is refreshed</strong></summary>
 
-The GitHub Actions pipeline runs daily at **06:00 IST**. It fetches repositories, transforms and deduplicates the results, loads the warehouse, and calculates impact scores. A separate keep-alive workflow checks hourly, while its saved state limits actual wake-ups to once every 10 hours.
+The GitHub Actions pipeline runs daily at **06:00 IST**. It fetches repositories, transforms and deduplicates the results, loads the warehouse, and calculates impact scores. A separate keep-alive workflow checks hourly, with successful browser visits spaced at least six hours apart. The check waits for rendered GitPulse data, including inside Streamlit’s iframe, rather than accepting an HTTP 200 response.
 
 </details>
 
